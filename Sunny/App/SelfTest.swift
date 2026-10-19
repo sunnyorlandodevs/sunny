@@ -27,6 +27,12 @@ enum SelfTest {
                 let failures = run(doc, outDir: outDir)
                 // Optional pause so an external `screencapture -l <window>` can grab the real window.
                 let hold = defaults.double(forKey: "SunnySelfTestHold")
+                // `-SunnySelfTestPose toast` shows the copy toast for the screenshot.
+                if defaults.string(forKey: "SunnySelfTestPose") == "toast" {
+                    NSApp.activate()
+                    doc.windowControllers.first?.window?.makeKeyAndOrderFront(nil)
+                    doc.copyImage(nil)
+                }
                 // `-SunnySelfTestPose crop` leaves a crop frame up for the screenshot.
                 if defaults.string(forKey: "SunnySelfTestPose") == "crop",
                    let wc = doc.windowControllers.first as? DocumentWindowController {
@@ -308,7 +314,7 @@ enum SelfTest {
         check(png.flatMap(NSBitmapImageRep.init(data:))?.pixelsWide == NSBitmapImageRep(data: doc.renderedPNG()!)?.pixelsWide,
               "⇧⌘C puts a full-size PNG on the clipboard")
         check(NSDocumentController.shared.documents.contains { $0 === other }, "⇧⌘C leaves the window open")
-        check(window.contentView?.subviews.contains { $0 is NSVisualEffectView } ?? false, "⇧⌘C shows the toast")
+        check(window.contentView?.subviews.last is NSVisualEffectView, "⇧⌘C shows the toast on top of the canvas")
 
         check(!other.isDocumentEdited, "edited document still reports no unsaved changes")
         window.performClose(nil)

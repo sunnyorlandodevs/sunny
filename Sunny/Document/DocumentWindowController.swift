@@ -21,7 +21,19 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate {
                               backing: .buffered, defer: false)
         window.titleVisibility = .hidden
         window.toolbarStyle = .unified
-        window.contentView = canvasController.view
+        // The canvas sits in a plain container so the toast can float above it.
+        // (Added straight to the scroll view, the toast ends up under the clip view.)
+        let container = NSView()
+        let canvas = canvasController.view
+        canvas.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(canvas)
+        NSLayoutConstraint.activate([
+            canvas.topAnchor.constraint(equalTo: container.topAnchor),
+            canvas.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            canvas.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            canvas.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+        ])
+        window.contentView = container
         super.init(window: window)
 
         let toolbar = NSToolbar(identifier: "SunnyToolbar")
@@ -117,15 +129,14 @@ final class DocumentWindowController: NSWindowController, NSToolbarDelegate {
         let stack = NSStackView(views: [icon, label])
         stack.orientation = .vertical
         stack.spacing = 8
-        stack.edgeInsets = NSEdgeInsets(top: 18, left: 26, bottom: 16, right: 26)
         stack.translatesAutoresizingMaskIntoConstraints = false
         hud.addSubview(stack)
-        content.addSubview(hud)
+        content.addSubview(hud, positioned: .above, relativeTo: nil)
         NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: hud.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: hud.bottomAnchor),
-            stack.leadingAnchor.constraint(equalTo: hud.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: hud.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: hud.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: hud.bottomAnchor, constant: -18),
+            stack.leadingAnchor.constraint(equalTo: hud.leadingAnchor, constant: 28),
+            stack.trailingAnchor.constraint(equalTo: hud.trailingAnchor, constant: -28),
             hud.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             hud.centerYAnchor.constraint(equalTo: content.centerYAnchor),
         ])
