@@ -16,6 +16,7 @@ The app runs in the background: no Dock icon, just a sun-in-a-viewfinder icon in
 | Capture Window | ⇧⌘6 (global) |
 | New from Clipboard | ⇧⌘7 (global) |
 | Show all windows | ⇧⌘8 (global) |
+| Record GIF / stop recording | ⇧⌘9 (global); Esc also stops |
 | Copy image to clipboard (toast confirms; window stays open) | ⇧⌘C |
 | Save as PNG | ⌘S |
 
@@ -50,6 +51,14 @@ Values carried over from the original binary:
 - **Text:** outline width `2·max(2.5, ⌈fontSize/24⌉)`, with the "isLight" luminance test (≥ 0.6) deciding outline color.
 - **Handles:** 10pt blue dots with a white ring.
 
+## GIF recording
+
+- **Start:** ⇧⌘9, or Record GIF in the menu bar menu. Drag a box over the area to record (Esc cancels).
+- **While recording:** a red dashed frame marks the area, and the menu bar icon turns into a red stop button with a timer. Stop with the button, ⇧⌘9 or Esc. Recording stops by itself at 30 seconds.
+- **GIF window:** the recording loops. **Trim** uses the system trim handles. The size menu picks Small (640px wide), Medium (960px) or Large (the recorded size).
+- **Copy GIF** (⇧⌘C or ⌘C) puts both the `.gif` file and GIF data on the clipboard, so Slack, GitHub and Finder all accept it. **Save…** (⌘S) writes a `.gif`.
+- **How it works:** ScreenCaptureKit records the area (cursor included, Sunny's own windows left out) to a temporary H.264 movie in `~/Library/Caches/com.marcoledesma.Sunny/Recordings/`, deleted when the window closes. The GIF is made from that movie at 15 fps; frames that didn't change are merged into one longer frame, which keeps files small.
+
 ## Saving
 
 Saving writes a flattened PNG at the image's native pixel size (2x for Retina captures). Annotations aren't editable after saving; that's the tradeoff for plain PNGs. Opening an existing image makes a new untitled document, so ⌘S never overwrites the source screenshot.
@@ -62,6 +71,7 @@ Closing a window or quitting never asks about unsaved changes (`isDocumentEdited
 Sunny/
   App/        AppDelegate (accessory app, programmatic main menu), DEBUG-only SelfTest
   Capture/    ScreenCapture (screencapture + clipboard), GlobalHotKeys (Carbon), StatusMenu
+  Recording/  RegionPicker, ScreenRecorder (ScreenCaptureKit → movie), GIFRecording (flow), GIFEncoder, GIFWindowController
   Document/   Document (NSDocument: image + [Graphic] + undo, PNG save, copy), window + toast
   Model/      Tool, Graphic (base), Shape, ShapeRectangle, ShapeCircle, OverlayRectangle, Highlight, Pixelate, CropRegion, ArrowNormal, TextBox
   Canvas/     CanvasView (drawing), CanvasViewController (mouse state machine, selection, text editing)
@@ -81,7 +91,7 @@ The build is signed with an Apple Development certificate, not Developer ID, and
 
 ## Self-test (Debug builds)
 
-Drives the real controller code for every tool: drawing, resizing, moving, text typing and editing, undo/redo, PNG save, copy, and closing without a prompt. It restores your clipboard and settings afterwards.
+Drives the real controller code for every tool, plus the GIF encoder and GIF window (on a synthetic movie, so it needs no Screen Recording permission): drawing, resizing, moving, text typing and editing, undo/redo, PNG save, copy, and closing without a prompt. It restores your clipboard and settings afterwards.
 
 ```bash
 xcodebuild -project Sunny.xcodeproj -scheme Sunny -derivedDataPath build/DerivedData build

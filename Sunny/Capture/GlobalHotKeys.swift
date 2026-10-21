@@ -19,12 +19,15 @@ enum GlobalHotKeys {
         Shortcut(keyCode: kVK_ANSI_6, modifiers: cmdKey | shiftKey, display: "⇧⌘6") { ScreenCapture.capture(.window) },
         Shortcut(keyCode: kVK_ANSI_7, modifiers: cmdKey | shiftKey, display: "⇧⌘7") { ScreenCapture.newFromClipboard() },
         Shortcut(keyCode: kVK_ANSI_8, modifiers: cmdKey | shiftKey, display: "⇧⌘8") { showAllWindows() },
+        // New in Sunny: start / stop a GIF recording.
+        Shortcut(keyCode: kVK_ANSI_9, modifiers: cmdKey | shiftKey, display: "⇧⌘9") { GIFRecording.shared.toggle() },
     ]
 
     static let captureRegion = shortcuts[0]
     static let captureWindow = shortcuts[1]
     static let newFromClipboard = shortcuts[2]
     static let bringToFront = shortcuts[3]
+    static let recordGIF = shortcuts[4]
 
     private static let signature: OSType = 0x414E_4E54  // 'ANNT'
     private static var refs: [EventHotKeyRef] = []
@@ -43,6 +46,8 @@ enum GlobalHotKeys {
                 let index = Int(id.id)
                 if GlobalHotKeys.shortcuts.indices.contains(index) {
                     GlobalHotKeys.shortcuts[index].action()
+                } else {
+                    GlobalHotKeys.temporary[id.id]?.action()
                 }
             }
             return noErr
@@ -57,6 +62,30 @@ enum GlobalHotKeys {
             if status == noErr, let ref { refs.append(ref) } else { failed.append(shortcut) }
         }
         return failed
+    }
+
+    // MARK: Temporary shortcuts
+
+    /// Shortcuts that only exist for a while (Esc while recording). Keyed by hot key id.
+    private static var temporary: [UInt32: (ref: EventHotKeyRef, action: () -> Void)] = [:]
+    private static var nextTemporaryID: UInt32 = 1000
+
+    /// Registers a shortcut until `unregisterTemporary` is called with the returned id.
+    static func registerTemporary(keyCode: Int, modifiers: Int, action: @escaping () -> Void) -> UInt32? {
+        let id = nextTemporaryID
+        nextTemporaryID += 1
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers),
+                                         EventHotKeyID(signature: signature, id: id),
+                                         GetApplicationEventTarget(), 0, &ref)
+        guard status == noErr, let ref else { return nil }
+        temporary[id] = (ref, action)
+        return id
+    }
+
+    static func unregisterTemporary(_ id: UInt32) {
+        guard let entry = temporary.removeValue(forKey: id) else { return }
+        UnregisterEventHotKey(entry.ref)
     }
 
     static func showAllWindows() {

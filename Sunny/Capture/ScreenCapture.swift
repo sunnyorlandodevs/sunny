@@ -63,15 +63,20 @@ enum ScreenCapture {
     /// `~/Library/Caches/<bundle id>/Captures/Screenshot <date>.png`. Captures only live
     /// here until the user saves an `.annot` or exports a PNG.
     private static func newCaptureURL() -> URL {
+        cacheFolder("Captures").appendingPathComponent("Screenshot \(timestamp()).png")
+    }
+
+    /// `~/Library/Caches/<bundle id>/<name>/`, created if needed.
+    static func cacheFolder(_ name: String) -> URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let folder = caches
             .appendingPathComponent(Bundle.main.bundleIdentifier ?? "Sunny")
-            .appendingPathComponent("Captures")
+            .appendingPathComponent(name)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder.appendingPathComponent("Screenshot \(timestamp()).png")
+        return folder
     }
 
-    private static func timestamp() -> String {
+    static func timestamp() -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd 'at' h.mm.ss a"
         return formatter.string(from: Date())

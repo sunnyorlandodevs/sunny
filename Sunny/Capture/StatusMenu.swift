@@ -4,15 +4,18 @@ import ServiceManagement
 /// The app's only permanent UI: a menu bar icon with the capture commands.
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    private let menu = NSMenu()
+    private var clockTimer: Timer?
 
     override init() {
         super.init()
         item.button?.image = Self.menuBarIcon
         item.button?.toolTip = "Sunny: capture and annotate screenshots"
-        let menu = NSMenu()
         menu.addItem(entry("Capture Region", GlobalHotKeys.captureRegion, #selector(captureRegion)))
         menu.addItem(entry("Capture Window", GlobalHotKeys.captureWindow, #selector(captureWindow)))
         menu.addItem(entry("New from Clipboard", GlobalHotKeys.newFromClipboard, #selector(newFromClipboard)))
+        menu.addItem(.separator())
+        menu.addItem(entry("Record GIF", GlobalHotKeys.recordGIF, #selector(recordGIF)))
         menu.addItem(.separator())
         menu.addItem(withTitle: "Open…", action: #selector(openDocument), keyEquivalent: "").target = self
         menu.addItem(.separator())
@@ -21,7 +24,47 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.addItem(withTitle: "Quit Sunny", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "")
         menu.delegate = self
         item.menu = menu
+        GIFRecording.shared.onStateChange = { [weak self] state in self?.recordingStateChanged(state) }
     }
+
+    // MARK: Recording
+
+    /// While recording, the icon becomes a red stop button with the elapsed time;
+    /// clicking it stops instead of opening the menu.
+    private func recordingStateChanged(_ state: GIFRecording.State) {
+        clockTimer?.invalidate()
+        clockTimer = nil
+        guard let button = item.button else { return }
+        if case let .recording(since) = state {
+            item.menu = nil
+            item.length = NSStatusItem.variableLength
+            let stop = NSImage(systemSymbolName: "stop.circle.fill", accessibilityDescription: "Stop recording")
+            button.image = stop?.withSymbolConfiguration(.init(paletteColors: [.white, .systemRed]))
+            button.imagePosition = .imageLeading
+            button.target = self
+            button.action = #selector(stopRecording)
+            button.toolTip = "Stop recording (⇧⌘9 or Esc)"
+            showElapsed(since: since)
+            clockTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.showElapsed(since: since) }
+            }
+        } else {
+            item.length = NSStatusItem.squareLength
+            button.title = ""
+            button.image = Self.menuBarIcon
+            button.action = nil
+            button.toolTip = "Sunny: capture and annotate screenshots"
+            item.menu = menu
+        }
+    }
+
+    private func showElapsed(since start: Date) {
+        let seconds = Int(Date().timeIntervalSince(start))
+        item.button?.title = String(format: " %d:%02d", seconds / 60, seconds % 60)
+    }
+
+    @objc private func recordGIF() { GIFRecording.shared.begin() }
+    @objc private func stopRecording() { GIFRecording.shared.stop() }
 
     /// The app icon reduced to a template: viewfinder brackets around a small sun.
     private static let menuBarIcon: NSImage = {

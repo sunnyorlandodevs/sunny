@@ -24,7 +24,12 @@ enum SelfTest {
             }
             // Give the window a moment to lay out before snapshotting.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                let failures = run(doc, outDir: outDir)
+                var failures = run(doc, outDir: outDir)
+                Task {
+                let gifWindow = await SelfTestGIF.run(outDir: outDir) { ok, message in
+                    print(ok ? "PASS  \(message)" : "FAIL  \(message)")
+                    if !ok { failures.append(message) }
+                }
                 // Optional pause so an external `screencapture -l <window>` can grab the real window.
                 let hold = defaults.double(forKey: "SunnySelfTestHold")
                 // `-SunnySelfTestPose toast` shows the copy toast for the screenshot.
@@ -44,7 +49,10 @@ enum SelfTest {
                     wc.canvasController.mouseUp(at: CGPoint(x: 900, y: 600))
                 }
                 if let window = doc.windowControllers.first?.window { print("WINDOW \(window.windowNumber)") }
-                DispatchQueue.main.asyncAfter(deadline: .now() + hold) { finish(failures) }
+                if let window = gifWindow?.window { print("GIFWINDOW \(window.windowNumber)") }
+                let result = failures
+                DispatchQueue.main.asyncAfter(deadline: .now() + hold) { finish(result) }
+                }
             }
         }
     }

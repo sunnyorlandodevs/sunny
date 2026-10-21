@@ -60,6 +60,7 @@ enum MainMenu {
         menu.addItem(captureItem("Capture Region", GlobalHotKeys.captureRegion))
         menu.addItem(captureItem("Capture Window", GlobalHotKeys.captureWindow))
         menu.addItem(captureItem("New from Clipboard", GlobalHotKeys.newFromClipboard))
+        menu.addItem(captureItem("Record GIF", GlobalHotKeys.recordGIF))
         menu.addItem(.separator())
         let recent = NSMenu(title: "Open Recent")
         recent.addItem(item("Clear Menu", #selector(NSDocumentController.clearRecentDocuments(_:))))
@@ -113,6 +114,7 @@ final class CaptureActions: NSObject {
         case "Capture Region": ScreenCapture.capture(.region)
         case "Capture Window": ScreenCapture.capture(.window)
         case "New from Clipboard": ScreenCapture.newFromClipboard()
+        case "Record GIF": GIFRecording.shared.begin()
         default: break
         }
     }
