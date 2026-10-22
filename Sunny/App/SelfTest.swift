@@ -49,6 +49,12 @@ enum SelfTest {
                     wc.canvasController.mouseUp(at: CGPoint(x: 900, y: 600))
                 }
                 if let window = doc.windowControllers.first?.window { print("WINDOW \(window.windowNumber)") }
+                if defaults.bool(forKey: "SunnySelfTestRecord") {
+                    await SelfTestGIF.runRealRecording { ok, message in
+                        print(ok ? "PASS  \(message)" : "FAIL  \(message)")
+                        if !ok { failures.append(message) }
+                    }
+                }
                 if let window = gifWindow?.window { print("GIFWINDOW \(window.windowNumber)") }
                 let result = failures
                 DispatchQueue.main.asyncAfter(deadline: .now() + hold) { finish(result) }

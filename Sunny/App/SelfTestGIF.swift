@@ -69,6 +69,34 @@ enum SelfTestGIF {
         return controller
     }
 
+    /// `-SunnySelfTestRecord 1`: a real 2-second ScreenCaptureKit recording of a box in
+    /// the middle of the main screen (needs Screen Recording permission). Only the
+    /// numbers are checked; the frames themselves aren't kept.
+    static func runRealRecording(check: (Bool, String) -> Void) async {
+        guard let screen = NSScreen.main else { return check(false, "main screen exists") }
+        let rect = CGRect(x: screen.frame.midX - 200, y: screen.frame.midY - 150, width: 400, height: 300)
+        let recorder = ScreenRecorder()
+        let url = ScreenCapture.cacheFolder("Recordings").appendingPathComponent("selftest.mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            try await recorder.start(RegionPicker.Selection(screen: screen, rect: rect), to: url)
+            try await Task.sleep(for: .seconds(2))
+            let movie = try await recorder.stop()
+            let asset = AVURLAsset(url: movie)
+            let duration = try await asset.load(.duration).seconds
+            let size = try await asset.loadTracks(withMediaType: .video).first?.load(.naturalSize) ?? .zero
+            check(duration > 1.7 && duration < 2.6, "real recording lasts about 2 s (\(String(format: "%.2f", duration)) s)")
+            let expected = 400 * screen.backingScaleFactor
+            check(abs(size.width - expected) <= 2, "real recording is the picked area at native pixels (\(Int(size.width))px)")
+            let gif = try await GIFEncoder.encode(movie: movie, range: nil, maxWidth: GIFSize.medium.maxWidth)
+            let info = gifInfo(gif.data)
+            check(info.frames >= 1 && abs(info.totalDelay - duration) < 0.15,
+                  "real recording becomes a GIF (\(gif.sampledCount) sampled, \(gif.unreadableCount) unreadable, \(info.frames) frames, \(String(format: "%.2f", info.totalDelay)) s, \(gif.data.count / 1024) KB)")
+        } catch {
+            check(false, "real recording works (\(error.localizedDescription))")
+        }
+    }
+
     struct Info { var frames = 0, width = 0, totalDelay = 0.0, loops = false }
 
     static func gifInfo(_ data: Data) -> Info {

@@ -18,6 +18,8 @@ nonisolated enum GIFEncoder {
         let frameCount: Int
         /// Frames sampled from the movie before merging.
         let sampledCount: Int
+        /// Sample times the movie couldn't produce a frame for (held as the previous frame).
+        let unreadableCount: Int
         let pixelSize: CGSize
     }
 
@@ -75,9 +77,21 @@ nonisolated enum GIFEncoder {
         var keep: [Int] = []          // indices into `times`
         var holds: [Int] = []         // how many samples each kept frame covers
         var previous: [UInt8]?
+        var leading = 0               // unreadable samples before the first good frame
+        var unreadable = 0
         var index = 0
         for await result in generator().images(for: times) {
-            let image = try result.image
+            defer {
+                index += 1
+                progress?(Double(index) / Double(times.count) * 0.5)
+            }
+            // A screen recording only has frames when something changed, and the
+            // generator can fail on some of those gaps; hold the previous frame there.
+            guard let image = try? result.image else {
+                unreadable += 1
+                if holds.isEmpty { leading += 1 } else { holds[holds.count - 1] += 1 }
+                continue
+            }
             let pixels = canvas.pixels(of: image)
             if let previous, !FrameCanvas.differs(previous, pixels) {
                 holds[holds.count - 1] += 1
@@ -86,10 +100,9 @@ nonisolated enum GIFEncoder {
                 holds.append(1)
             }
             previous = pixels
-            index += 1
-            progress?(Double(index) / Double(times.count) * 0.5)
         }
         guard !keep.isEmpty else { throw EncoderError.noVideo }
+        holds[0] += leading
 
         // Pass 2: write the kept frames with their merged delays.
         let data = NSMutableData()
@@ -105,8 +118,10 @@ nonisolated enum GIFEncoder {
         // length stays right.
         var carry = 0.0
         var written = 0
+        var last: CGImage?
         for await result in generator().images(for: keep.map { times[$0] }) {
-            let image = try result.image
+            guard let image = (try? result.image) ?? last else { throw EncoderError.writeFailed }
+            last = image
             let exact = Double(holds[written]) * step + carry
             let delay = max((exact * 100).rounded() / 100, 0.02)
             carry = exact - delay
@@ -122,7 +137,7 @@ nonisolated enum GIFEncoder {
         }
         guard written == keep.count, CGImageDestinationFinalize(destination) else { throw EncoderError.writeFailed }
         return Output(data: data as Data, frameCount: written, sampledCount: times.count,
-                      pixelSize: CGSize(width: width, height: height))
+                      unreadableCount: unreadable, pixelSize: CGSize(width: width, height: height))
     }
 }
 
