@@ -44,10 +44,26 @@ enum ScreenCapture {
     }
 
     static func openCapture(at url: URL) {
-        NSApp.activate()
-        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
-            if let error { NSApp.presentError(error) }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { document, _, error in
+            if let error {
+                bringToFront(nil)
+                NSApp.presentError(error)
+                return
+            }
+            bringToFront(document?.windowControllers.first?.window)
         }
+    }
+
+    /// Puts Sunny and `window` in front of whatever app you were using.
+    ///
+    /// A capture opens after the `screencapture` process exits, not in answer to a click
+    /// or key press in Sunny. macOS 14's `NSApp.activate()` is only a request, and macOS
+    /// turns it down then, so the window opened behind the previous app. The older
+    /// `activate(ignoringOtherApps:)` is deprecated but still takes focus (checked on
+    /// macOS 27 with `-SunnySelfTestFocus`).
+    static func bringToFront(_ window: NSWindow?) {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
     }
 
     /// New document from whatever image is on the clipboard (original: ⌘⇧7).
@@ -56,8 +72,8 @@ enum ScreenCapture {
             NSSound.beep()
             return
         }
-        NSApp.activate()
-        Document.openUntitled(with: image, name: "Clipboard \(timestamp())")
+        let document = Document.openUntitled(with: image, name: "Clipboard \(timestamp())")
+        bringToFront(document.windowControllers.first?.window)
     }
 
     /// `~/Library/Caches/<bundle id>/Captures/Screenshot <date>.png`. Captures only live

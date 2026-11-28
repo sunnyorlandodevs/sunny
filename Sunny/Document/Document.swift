@@ -52,7 +52,8 @@ final class Document: NSDocument {
     }
 
     /// New untitled document around an image that has no file (clipboard).
-    static func openUntitled(with image: NSImage, name: String) {
+    @discardableResult
+    static func openUntitled(with image: NSImage, name: String) -> Document {
         let document = Document()
         document.image = normalized(image)
         document.sourceName = name
@@ -61,6 +62,7 @@ final class Document: NSDocument {
         NSDocumentController.shared.addDocument(document)
         document.makeWindowControllers()
         document.showWindows()
+        return document
     }
 
     // MARK: Reading & writing

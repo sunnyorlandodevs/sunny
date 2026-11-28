@@ -89,9 +89,10 @@ enum GlobalHotKeys {
     }
 
     static func showAllWindows() {
-        NSApp.activate()
-        for document in NSDocumentController.shared.documents {
+        let documents = NSDocumentController.shared.documents
+        for document in documents {
             document.showWindows()
         }
+        ScreenCapture.bringToFront(documents.last?.windowControllers.first?.window)
     }
 }

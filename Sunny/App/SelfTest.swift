@@ -9,6 +9,10 @@ import AppKit
 enum SelfTest {
     static func runIfRequested() {
         let defaults = UserDefaults.standard
+        if let focusPath = defaults.string(forKey: "SunnySelfTestFocus") {
+            runFocusCheck(URL(fileURLWithPath: focusPath))
+            return
+        }
         guard let imagePath = defaults.string(forKey: "SunnySelfTestImage"),
               let outPath = defaults.string(forKey: "SunnySelfTestOut") else { return }
         setvbuf(stdout, nil, _IONBF, 0)
@@ -470,6 +474,33 @@ enum SelfTest {
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
+    }
+
+    /// Repro for "the capture opens behind the app I was using", run with:
+    ///   Sunny.app/Contents/MacOS/Sunny -SunnySelfTestFocus <image>
+    /// Bring another app to the front first. Opens the image the way a finished
+    /// `screencapture` does (from a timer, not a user event, so macOS treats it as a
+    /// background request), then checks Sunny is frontmost and the window has focus.
+    private static func runFocusCheck(_ imageURL: URL) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            let before = NSWorkspace.shared.frontmostApplication?.localizedName ?? "?"
+            print("front before: \(before)")
+            ScreenCapture.openCapture(at: imageURL)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                var failures: [String] = []
+                func check(_ ok: Bool, _ message: String) {
+                    print(ok ? "PASS  \(message)" : "FAIL  \(message)")
+                    if !ok { failures.append(message) }
+                }
+                let front = NSWorkspace.shared.frontmostApplication
+                check(front?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+                      "Sunny is frontmost (front: \(front?.localizedName ?? "?"))")
+                check(NSApp.isActive, "Sunny is active")
+                let window = NSDocumentController.shared.documents.last?.windowControllers.first?.window
+                check(window?.isKeyWindow == true, "capture window is the key window")
+                finish(failures)
+            }
+        }
     }
 
     private static func finish(_ failures: [String]) {
